@@ -75,21 +75,32 @@ $(patsubst hashes/%.sha1,$(SOURCES)/%,$(wildcard hashes/linux-headers-*)): SITE 
 $(SOURCES):
 	mkdir -p $@
 
+CONFIG_URL := https://git.savannah.gnu.org/gitweb/?p=config.git;a=blob_plain;f=config.sub;hb=$(CONFIG_SUB_REV)
+
+$(SOURCES)/%.ok:
+	echo "download: $(STE)"
+	mkdir -p $(FLE).tmp
+	cd $(FLE).tmp && $(DL_CMD) $(notdir $(FLE)) $(STE)
+	cd $(FLE).tmp && touch $(notdir $(FLE))
+	cd $(FLE).tmp && $(SHA1_CMD) $(CURDIR)/hashes/$(notdir $(FLE)).sha1
+	mv $(FLE).tmp/$(notdir $(FLE)) $(FLE)
+	rm -rf $(FLE).tmp
+
+define print_start
+	@echo ">>> MUSL  >>> $1: $2"
+endef
+
 $(SOURCES)/config.sub: | $(SOURCES)
-	mkdir -p $@.tmp
-	cd $@.tmp && $(DL_CMD) $(notdir $@) "https://git.savannah.gnu.org/gitweb/?p=config.git;a=blob_plain;f=config.sub;hb=$(CONFIG_SUB_REV)"
-	cd $@.tmp && touch $(notdir $@)
-	cd $@.tmp && $(SHA1_CMD) $(CURDIR)/hashes/$(notdir $@).$(CONFIG_SUB_REV).sha1
-	mv $@.tmp/$(notdir $@) $@
-	rm -rf $@.tmp
+	@$(call print_start,$@,$^)
+	@test -r $@ || rm -f $@.ok
+	@make    $@.ok FLE=$@ STE=$(CONFIG_URL)
+	@touch   $@.ok
 
 $(SOURCES)/%: hashes/%.sha1 | $(SOURCES)
-	mkdir -p $@.tmp
-	cd $@.tmp && $(DL_CMD) $(notdir $@) $(SITE)/$(notdir $@)
-	cd $@.tmp && touch $(notdir $@)
-	cd $@.tmp && $(SHA1_CMD) $(CURDIR)/hashes/$(notdir $@).sha1
-	mv $@.tmp/$(notdir $@) $@
-	rm -rf $@.tmp
+	@$(call print_start,$@,$^)
+	@test -r $@ || rm -f $@.ok
+	@make    $@.ok FLE=$@ STE=$(SITE)/$(notdir $@)
+	@touch   $@.ok
 
 endif
 
